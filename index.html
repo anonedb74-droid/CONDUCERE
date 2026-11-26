@@ -565,7 +565,7 @@ function luniCuDate(){
 /* Ora raportată (ARR / ISCTR): ora fixă în care a început ora reală — 10:35 → 10:00, ca să fii mereu în interiorul orei scrise */
 function oraFixa(hhmm){ const m=String(hhmm||'').match(/(\d{1,2})[:.](\d{2})/); return m ? pad2(+m[1])+':00' : ''; }
 function oraRaport(o){ if(!o) return ''; if(o.oraRaport) return o.oraRaport; if(!o.ora) return ''; return state.settings.oraFixa===false ? o.ora : oraFixa(o.ora); }
-function oraProgramata(o){ if(!o) return ''; if(o.progOra) return o.progOra; const p=(state.programari||[]).find(x=>x.efectuata && x.elevId===o.elevId && x.data===o.data && x.oraStart); return p ? p.oraStart : oraRaport(o); }
+function oraProgramata(o){ if(!o) return ''; return o.progOra || oraRaport(o); }
 function intervalOrar(o){ const r=oraRaport(o); return r ? `${r}–${adunaOre(r, nr(o.nr))}` : ''; }
 
 /* ---------------- ICONIȚE ---------------- */
