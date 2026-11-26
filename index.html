@@ -1022,7 +1022,10 @@ function salveazaOra(){
   }
   if(ui.editOraId){
     const o=state.ore.find(x=>x.id===ui.editOraId);
+    const oraVeche=o.ora||'', arrVechi=o.oraRaport||'', dataVeche=o.data;
     Object.assign(o,{elevId,data,ora,tip,nr:nrO,km,obs,masinaId,regim,teme,ramaneLa,planTip,kmPlecare,kmSosire,deschisa,oraRaport:oraRaportMan});
+    // dacă a schimbat ora (sau data) la modificare, ora nouă înlocuiește ora programată în fișe
+    if((ora||'')!==oraVeche || (oraRaportMan||'')!==arrVechi || data!==dataVeche) o.progOra=oraRaport(o)||ora||'';
     toast('Ora a fost modificată ✓');
   }else{
     state.ore.push({id:uid(), elevId, data, ora, tip, nr:nrO, km, obs, masinaId, regim, teme, ramaneLa, planTip, kmPlecare, kmSosire, deschisa, oraRaport:oraRaportMan, ...(ui.preOra&&ui.preOra.progOra?{progOra:ui.preOra.progOra}:{})});
