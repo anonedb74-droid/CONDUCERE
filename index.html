@@ -215,6 +215,12 @@
     main{overflow:visible; padding:0;}
     .fisa{border:none; padding:0; max-width:none; margin:0; page-break-after:always; break-after:page;}
     .fisa:last-child{page-break-after:auto; break-after:auto;}
+    /* Jurnalul mașinii comune: tabele mai mici la imprimare, să încapă pe o pagină */
+    .fisa.jc table{margin-top:6px;}
+    .fisa.jc th, .fisa.jc td{padding:2px 5px; font-size:11px; line-height:1.2;}
+    .fisa.jc .sc{font-size:12px;}
+    .fisa.jc .tt{font-size:16px; margin:6px 0 4px;}
+    .fisa.jc .meta{font-size:12px;}
     .caiet{box-shadow:none; border:none; margin:0; page-break-after:always; break-after:page;}
     .scf{box-shadow:none; border:none; margin:0; padding:0; page-break-after:always; break-after:page;}
     .scf:last-child{page-break-after:auto; break-after:auto;}
@@ -2414,7 +2420,7 @@ function construiesteJurnalComun(m, luna){
   const ini=n=>`<span title="${esc(n)}">${esc(initiale(n))}</span>`;
   const legenda=Object.keys(per).map(n=>`<b>${esc(initiale(n))}</b> = ${esc(n)}`).join(' · ');
   const alF=alim.filter(trece).map((e,i)=>({...e,_n:i+1})).reverse();
-  return `<div class="fisa">
+  return `<div class="fisa jc">
     <div class="sc">${esc(s.scoala)}</div>
     <div class="tt" style="margin-bottom:4px;">Jurnalul mașinii ${esc(m.nr)} — luna ${lunaNume}</div>
     <div style="text-align:center; font-size:14px; margin-bottom:10px;">${filtru==='all'?'toți instructorii de pe mașină':'instructor: <b>'+esc(filtru)+'</b>'} · ${legenda}</div>
