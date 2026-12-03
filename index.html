@@ -1881,7 +1881,7 @@ async function salveazaPDF(foiOpt, numeOpt){
     if(i<foi.length-1){ const br=document.createElement('div'); br.className='html2pdf__page-break'; box.appendChild(br); }
   });
   const v=ui.fisaVedere||'monit';
-  const feE=elevById(ui.fisaElevId); const nume = numeOpt || (v==='comun' && currentTab==='fisa' ? 'Jurnal-masina-comuna-'+(ui.consumLuna||todayISO().slice(0,7)) : v==='situatie' && currentTab==='fisa' ? 'Situatie-lunara-'+(ui.consumLuna||todayISO().slice(0,7)) : currentTab==='scolarizare' ? 'Fisa-scolarizare-'+((elevById(ui.scElevId)||{nume:'elev'}).nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-')) : v==='caiet' ? 'Caiet-cursant-'+(ui.fisaElevId==='all'||!feE?'toti-elevii':feE.nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-'))+'-'+(ui.fisaElevPana||todayISO()) : v==='km' ? 'Verificare-km-'+(ui.fisaData||todayISO()).slice(0,7) : v==='elev' ? 'Fisa-individuala-'+(ui.fisaElevId==='all'||!feE?'toti-elevii':feE.nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-'))+'-'+(ui.fisaElevPana||todayISO()) : v==='zilnic' ? 'Raport-zilnic-'+(ui.rzMod==='luna'?(ui.fisaData||todayISO()).slice(0,7):(ui.fisaData||todayISO())) : v==='consum' ? 'Consum-'+(ui.consumLuna||todayISO().slice(0,7)) : v==='foaie' ? 'Foaie-parcurs-'+(ui.fisaData||todayISO()) : 'Monitorizare-ore-'+(ui.fisaMod==='lista'?(ui.fisaDe||'')+'_'+(ui.fisaPana||''):(ui.fisaData||todayISO())))+'.pdf';
+  const feE=elevById(ui.fisaElevId); const nume = numeOpt || (v==='comun' && currentTab==='fisa' ? 'Jurnal-masina-comuna-'+(ui.consumLuna||todayISO().slice(0,7)) : v==='situatie' && currentTab==='fisa' ? 'Situatie-lunara-'+(ui.consumLuna||todayISO().slice(0,7)) : currentTab==='scolarizare' ? 'Fisa-scolarizare-'+((elevById(ui.scElevId)||{nume:'elev'}).nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-')) : v==='caiet' ? 'Caiet-cursant-'+(ui.fisaElevId==='all'||!feE?'toti-elevii':feE.nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-'))+'-'+(ui.fisaElevPana||todayISO()) : v==='km' ? 'Verificare-km-'+(ui.fisaData||todayISO()).slice(0,7) : v==='elev' ? 'Fisa-individuala-'+(ui.fisaElevId==='all'||!feE?'toti-elevii':feE.nume.replace(/[^\wăâîșțĂÂÎȘȚ]+/g,'-'))+'-'+(ui.fisaElevPana||todayISO()) : v==='pezile' ? 'Ore-pe-zile-'+perioadaPeZile().join('_') : v==='zilnic' ? 'Raport-zilnic-'+(ui.rzMod==='luna'?(ui.fisaData||todayISO()).slice(0,7):(ui.fisaData||todayISO())) : v==='consum' ? 'Consum-'+(ui.consumLuna||todayISO().slice(0,7)) : v==='foaie' ? 'Foaie-parcurs-'+(ui.fisaData||todayISO()) : 'Monitorizare-ore-'+(ui.fisaMod==='lista'?(ui.fisaDe||'')+'_'+(ui.fisaPana||''):(ui.fisaData||todayISO())))+'.pdf';
   toast('Se creează PDF-ul…', 1500);
   try{
     const blob = await html2pdf().set({
@@ -2000,9 +2000,9 @@ function tabScolarizare(){
 }
 function tabFisa(){
   const v=ui.fisaVedere||'monit';
-  const opt=[['situatie','Situația lunară'],...(Object.keys(state.settings.masiniComune||{}).length?[['comun','Mașina comună']]:[]),['zilnic','Raport zilnic (A4)'],['caiet','Fișa cursantului (SS / IP)'],['elev','Fișă individuală'],['km','Verificare km'],['monit','Monitorizare conducere'],['consum','Consum lunar'],['foaie','Foaie de parcurs']];
+  const opt=[['situatie','Situația lunară'],...(Object.keys(state.settings.masiniComune||{}).length?[['comun','Mașina comună']]:[]),['pezile','Ore pe zile'],['zilnic','Raport zilnic (A4)'],['caiet','Fișa cursantului (SS / IP)'],['elev','Fișă individuală'],['km','Verificare km'],['monit','Monitorizare conducere'],['consum','Consum lunar'],['foaie','Foaie de parcurs']];
   const seg=`<div class="seg" style="margin-bottom:14px;">${opt.map(([k,t])=>`<button type="button" data-act="fisa-tip" data-v="${k}" class="${v===k?'on':''}">${t}</button>`).join('')}</div>`;
-  const corp = v==='comun' ? tabJurnalComun() : v==='situatie' ? tabSituatieLunara() : v==='caiet' ? tabCaiet() : v==='km' ? tabVerificareKm() : v==='elev' ? tabFisaElev() : v==='foaie' ? tabFoaie() : v==='consum' ? tabConsumLunar() : v==='zilnic' ? tabRaportZilnic() : tabMonitorizare();
+  const corp = v==='comun' ? tabJurnalComun() : v==='situatie' ? tabSituatieLunara() : v==='caiet' ? tabCaiet() : v==='km' ? tabVerificareKm() : v==='elev' ? tabFisaElev() : v==='foaie' ? tabFoaie() : v==='consum' ? tabConsumLunar() : v==='zilnic' ? tabRaportZilnic() : v==='pezile' ? tabOrePeZile() : tabMonitorizare();
   return `<div class="no-print">${seg}</div>` + corp;
 }
 function selMasinaFisa(cuToate){
@@ -2040,6 +2040,51 @@ function tabMonitorizare(){
       </div>${PRINT_HINT}</div>
     </div>
     ${fise}`;
+}
+/* ---------------- ORE PE ZILE: pe fiecare zi, câte ore și de la cât la cât ---------------- */
+function perioadaPeZile(){
+  const l=ui.consumLuna||todayISO().slice(0,7);
+  return [l+'-01', l+'-31'];
+}
+function construiesteOrePeZile(){
+  const s=state.settings, [de,pana0]=perioadaPeZile(), pana=pana0||de;
+  const hm=t=>{ const m=String(t||'').match(/(\d{1,2})[:.](\d{2})/); return m?pad2(+m[1])+':'+m[2]:''; };
+  const ore=state.ore.filter(o=>o.data>=de && o.data<=pana && !o.deschisa);
+  const zile={};
+  ore.forEach(o=>{ const z=zile[o.data]||(zile[o.data]={s:0,ss:0,ip:0,km:0,int:[]}); const st=hm(oraProgramata(o)); const n=nr(o.nr);
+    if(o.tip==='S') z.s+=n; else { if(regimOra(o)==='IP') z.ip+=n; else z.ss+=n; z.km+=nr(o.km); }
+    if(st) z.int.push({a:st, b:adunaOre(st,n), t:o.tip==='S'?'sim':regimOra(o)}); });
+  const zl=Object.keys(zile).sort();
+  const T={s:0,ss:0,ip:0,km:0}; zl.forEach(k=>['s','ss','ip','km'].forEach(x=>T[x]+=zile[k][x]));
+  const rows=zl.map((k,i)=>{ const z=zile[k]; z.int.sort((x,y)=>x.a.localeCompare(y.a)); const a=z.int.length?z.int[0].a:'', b=z.int.length?z.int.map(x=>x.b).sort().pop():'';
+    return `<tr><td>${i+1}.</td><td style="white-space:nowrap;">${fmtData(k)}</td><td>${ziDin(k).toLowerCase()}</td><td style="white-space:nowrap;"><b>${a&&b?a+' – '+b:'—'}</b></td><td class="nume" style="font-size:12px;">${z.int.map(x=>`${x.a}–${x.b}${x.t==='sim'?' (sim.)':x.t==='IP'?' (IP)':''}`).join(', ')}</td><td>${z.s?fmtNr(z.s):'—'}</td><td>${z.ss+z.ip?fmtNr(z.ss+z.ip):'—'}</td><td><b>${fmtNr(z.s+z.ss+z.ip)}</b></td><td>${z.km?fmtNr(z.km):'—'}</td></tr>`; }).join('');
+  const titluPer = de===pana ? `${fmtData(de)} (${ziDin(de).toLowerCase()})` : (de.slice(8)==='01' && pana.slice(8)==='31' && de.slice(0,7)===pana.slice(0,7)) ? 'luna '+LUNI[parseInt(de.slice(5,7),10)]+' '+de.slice(0,4) : `${fmtData(de)} – ${fmtData(pana)}`;
+  return `<div class="fisa">
+    <div class="sc">${esc(s.scoala)}</div>
+    <div class="tt">Ore efectuate pe zile — ${titluPer}</div>
+    <div class="meta"><span>Instructor auto: <b>${esc(s.instructor)}</b></span><span>Zile lucrate: <b>${zl.length}</b></span></div>
+    <table><thead><tr><th style="width:5%;">Nr.</th><th style="width:11%;">Data</th><th style="width:9%;">Ziua</th><th style="width:13%;">De la – până la</th><th>Orele, pe rând</th><th style="width:8%;">Simulator</th><th style="width:8%;">Conducere</th><th style="width:7%;">Total ore</th><th style="width:6%;">Km</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="9">Nicio oră încheiată în perioada aleasă.</td></tr>'}${zl.length>1?`<tr><td colspan="5" style="text-align:right;"><b>Total</b></td><td><b>${fmtNr(T.s)}</b></td><td><b>${fmtNr(T.ss+T.ip)}</b></td><td><b>${fmtNr(T.s+T.ss+T.ip)}</b></td><td><b>${fmtNr(T.km)}</b></td></tr>`:''}</tbody></table>
+    <div style="font-size:12px; margin-top:4px;">Orele sunt cele raportate (ora programată, rotunjită la ora fixă). Conducere: SS ${fmtNr(T.ss)} h · IP ${fmtNr(T.ip)} h. Orele în desfășurare nu apar până nu le închizi.</div>
+    <div class="semn">Semnătura, ..............................</div>
+  </div>`;
+}
+function tabOrePeZile(){
+  const luna=ui.consumLuna||todayISO().slice(0,7);
+  return `
+    <div class="no-print">
+      <h2>Ore pe zile</h2>
+      <p class="tab-desc">Pentru fiecare zi: câte ore ai făcut și de la ce oră până la ce oră (simulator și conducere). Alege luna.</p>
+      <div class="card"><div class="row">
+        <div class="field"><label>Luna</label><input type="month" id="c-luna" value="${luna}"></div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn btn-primary" data-act="print">🖨 Tipărește</button>
+        <button class="btn btn-secondary" data-act="pdf">📄 Salvează PDF</button>
+        <button class="btn btn-secondary" data-act="docx">📝 Word (.docx)</button>
+      </div>${PRINT_HINT}</div>
+    </div>
+    ${construiesteOrePeZile()}`;
 }
 /* ---------------- RAPORT ZILNIC: toate orele zilei, simulator + conducere ---------------- */
 // Mașina apare doar dacă e bifată și doar la orele de conducere (simulatorul n-are mașină).
@@ -3069,6 +3114,7 @@ document.addEventListener('click', e=>{
     case 'rev-del': { const mm=masinaById(a.dataset.m); mm.revizii=mm.revizii.filter(x=>x.id!==id); save(); render(); break; }
     case 'consum-open': ui.fisaVedere='consum'; ui.fisaMasinaId=a.dataset.m; ui.consumLuna=a.dataset.l; goTab('fisa'); break;
     case 'fisa-mod': ui.fisaMod = a.dataset.v; render(); break;
+    case 'pz-mod': ui.pzMod = a.dataset.v; render(); break;
     case 'rz-mod': ui.rzMod = a.dataset.v; render(); break;
     case 'fisa-tip': ui.fisaVedere = a.dataset.v; render(); break;
     case 'fisa-elev': ui.fisaVedere='elev'; ui.fisaElevId=id; ui.fisaElevPana=todayISO(); ui.elevDetaliu=null; goTab('fisa'); break;
@@ -3086,7 +3132,7 @@ document.addEventListener('click', e=>{
       save(); render(); toast('Foaia de parcurs salvată ✓'); break; }
     case 'foaie-open': ui.fisaData=a.dataset.d; render(); document.getElementById('main').scrollTop=0; break;
     case 'foaie-del': e.stopPropagation(); confirma(`Ștergi foaia de parcurs din ${fmtData(a.dataset.d)}? Orele elevilor rămân.`, ()=>{ state.foi=state.foi.filter(x=>x.data!==a.dataset.d); save(); render(); }); break;
-    case 'docx': salveazaDocx(((ui.fisaVedere==='situatie')?'Situatie-lunara-'+(ui.consumLuna||todayISO().slice(0,7)):ui.fisaVedere==='comun'?'Jurnal-masina-comuna-'+(ui.consumLuna||todayISO().slice(0,7)):'Document')+'.docx'); break;
+    case 'docx': salveazaDocx(((ui.fisaVedere==='situatie')?'Situatie-lunara-'+(ui.consumLuna||todayISO().slice(0,7)):ui.fisaVedere==='comun'?'Jurnal-masina-comuna-'+(ui.consumLuna||todayISO().slice(0,7)):ui.fisaVedere==='pezile'?'Ore-pe-zile-'+perioadaPeZile().join('_'):'Document')+'.docx'); break;
     case 'print': {
       window.print(); break; }
     case 'pdf': salveazaPDF(); break;
