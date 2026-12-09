@@ -510,6 +510,9 @@ function bilantMasina(m, de, pana){
   const oreColeg=colegEv(m.id,'ora').filter(e=>e.data>=de && e.data<=pana && !e.deschisa);
   let consumColeg=0, kmColeg=0, oreColegN=0; oreColeg.forEach(e=>{ consumColeg+=nr(e.consum); kmColeg+=nr(e.km); oreColegN+=nr(e.nr); });
   colegEv(m.id,'alim').filter(e=>e.data && e.data>=de && e.data<=pana).forEach(e=>al.push({...e, coleg:true}));
+  const deplM=deplasariMasina(m.id).filter(d=>d.data>=de && d.data<=pana);
+  deplM.forEach(d=>{ consum+=consumDepl(d.km); });
+  colegEv(m.id,'depl').filter(e=>e.data>=de && e.data<=pana).forEach(e=>{ consumColeg+=nr(e.consum)||consumDepl(e.km); });
   consum+=consumColeg;
   const litri=al.reduce((a,x)=>a+nr(x.litri),0), bonuri=al.reduce((a,x)=>a+nr(x.bcf),0);
   return {ore, al, oreSS, oreIP, km, consum, litri, bonuri, lei:bonuri*nr(state.settings.valoareBon), oreColeg, consumColeg, kmColeg, oreColegN};
@@ -687,6 +690,7 @@ function tabAzi(){
   const s=state.settings;
   const projAzi={};
   const progAzi=state.programari.filter(p=>p.data===azi && !p.efectuata).sort((a,b)=>a.oraStart.localeCompare(b.oraStart));
+  const deplAzi=(state.deplasari||[]).filter(d=>d.data===azi);
   const oreAzi=state.ore.filter(o=>o.data===azi).sort((a,b)=>(a.ora||'').localeCompare(b.ora||''));
   const el=eleviAn();
   let alerte='';
@@ -721,7 +725,7 @@ function tabAzi(){
       </div>
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;"><h3 style="margin:0;">Ore trecute azi</h3><button class="btn btn-primary" data-act="ora-noua">+ Oră</button></div>
-        ${oreAzi.length ? `<div class="table-wrap"><table>${oreAzi.map(o=>`<tr><td style="white-space:nowrap;">${intervalOrar(o)}</td><td>${esc(numeElev(o.elevId))}</td><td>${pillOra(o)}</td><td class="num">${fmtNr(nr(o.nr))} h · ${o.deschisa?'<span class="pill pill-yellow">în desfășurare</span>':fmtNr(nr(o.km))+' km'}</td><td style="text-align:right;">${o.deschisa?'':`<button class="icon-btn" data-act="ora-edit" data-id="${o.id}" title="Modifică ora (km etc.)">${ICONS.edit}</button>`}</td></tr>`).join('')}</table></div>` : `<p class="muted small" style="margin:0;">Nicio oră trecută azi.</p>`}
+        ${(oreAzi.length||deplAzi.length) ? `<div class="table-wrap"><table>${oreAzi.map(o=>`<tr><td style="white-space:nowrap;">${intervalOrar(o)}</td><td>${esc(numeElev(o.elevId))}</td><td>${pillOra(o)}</td><td class="num">${fmtNr(nr(o.nr))} h · ${o.deschisa?'<span class="pill pill-yellow">în desfășurare</span>':fmtNr(nr(o.km))+' km'}</td><td style="text-align:right;">${o.deschisa?'':`<button class="icon-btn" data-act="ora-edit" data-id="${o.id}" title="Modifică ora (km etc.)">${ICONS.edit}</button>`}</td></tr>`).join('')}${deplAzi.map(d=>`<tr style="background:#DCEBFF;"><td style="white-space:nowrap; border-left:4px solid #1E6FD9;">🚗</td><td colspan="2"><b style="color:#1E6FD9;">Deplasare în interes de serviciu</b>${d.obs?`<div class="small muted">${esc(d.obs)}</div>`:''}</td><td class="num">${fmtNr(nr(d.km))} km<div class="small muted">${esc(String(d.kmPlecare))} → ${esc(String(d.kmSosire))}</div></td><td style="text-align:right;"><button class="icon-btn" data-act="depl-edit" data-id="${d.id}" title="Modifică deplasarea">${ICONS.edit}</button></td></tr>`).join('')}</table></div>` : `<p class="muted small" style="margin:0;">Nicio oră trecută azi.</p>`}
       </div>
     </div>
     ${rami.length ? `<div class="card"><h3>Cele mai multe ore rămase</h3><div class="table-wrap"><table>${rami.map(x=>`<tr class="clickable" data-act="elev-open" data-id="${x.e.id}"><td>${esc(x.e.nume)}</td><td style="width:40%;">${barProgres(x.st)}</td><td class="num"><b>${fmtNr(x.st.ramase)}</b> rămase</td></tr>`).join('')}</table></div></div>` : ''}
@@ -753,7 +757,7 @@ function bandaDeplasare(){
       <div class="field" style="flex:2 1 220px;"><label>Observații (unde, în ce scop)</label><input type="text" id="d-obs" value="${ed?esc(ed.obs||''):''}" placeholder="ex: ISJ Botoșani, depus dosare"></div>
     </div>
     <div class="row" style="margin-top:10px;"><button class="btn btn-primary" data-act="depl-save">${ed?'Salvează modificarea':'Adaugă deplasarea'}</button>${ed?'<button class="btn btn-ghost" data-act="depl-cancel">Renunță</button>':''}<span class="small muted" id="d-info" style="align-self:center;"></span></div>
-    <div class="small muted" style="margin-top:6px;">Apare în jos, în tabelul cu ore, ca rând albastru. Ora următoare ține cont de km făcuți în deplasare.</div>
+    <div class="small muted" style="margin-top:6px;">Apare în jos, în tabelul cu ore, ca rând albastru. Ora următoare ține cont de km făcuți în deplasare. Consum socotit: 6 l/100 km.</div>
   </div>`;
 }
 function tabOre(){
@@ -824,7 +828,7 @@ function tabOre(){
       <p class="small muted" style="margin:0 0 8px;">${lista.length} înregistrări · ${fmtNr(sumC)} ore conducere (${fmtNr(lista.filter(o=>regimOra(o)==='SS').reduce((a,o)=>a+nr(o.nr),0))} SS · ${fmtNr(lista.filter(o=>regimOra(o)==='IP').reduce((a,o)=>a+nr(o.nr),0))} IP) · ${fmtNr(sumS)} ore simulator · ${fmtNr(sumKm)} km${deplL.length?` · <span style="color:#1E6FD9;"><b>🚗 ${deplL.length} ${deplL.length===1?'deplasare':'deplasări'} de serviciu (${fmtNr(sumDepl)} km)</b></span>`:''}</p>
       ${listaAfis.length ? `<div class="table-wrap"><table>
         <thead><tr><th>Data</th><th>Ora</th><th>Elev</th><th>Tip</th><th class="num">Ore</th><th class="num">Km</th><th></th></tr></thead>
-        <tbody>${listaAfis.map(o=>o._depl?`<tr style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;"><td style="white-space:nowrap; border-left:4px solid #1E6FD9;">${fmtData(o.data)}</td><td>—</td><td colspan="2"><b style="color:#1E6FD9;">🚗 Deplasare în interes de serviciu</b>${nrMasina(o.masinaId)?` <span class="small muted">${esc(nrMasina(o.masinaId))}</span>`:''}${o.obs?`<div class="small muted">${esc(o.obs)}</div>`:''}</td><td class="num">—</td><td class="num"><b>${fmtNr(nr(o.km))}</b><div class="small muted" style="white-space:nowrap;">${esc(String(o.kmPlecare))} → ${esc(String(o.kmSosire))}</div></td><td style="white-space:nowrap; text-align:right;"><button class="icon-btn" data-act="depl-edit" data-id="${o.id}" title="Modifică deplasarea">${ICONS.edit}</button> <button class="icon-btn" data-act="depl-del" data-id="${o.id}" title="Șterge deplasarea">${ICONS.trash||'🗑'}</button></td></tr>`:`<tr>
+        <tbody>${listaAfis.map(o=>o._depl?`<tr style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;"><td style="white-space:nowrap; border-left:4px solid #1E6FD9;">${fmtData(o.data)}</td><td>—</td><td colspan="2"><b style="color:#1E6FD9;">🚗 Deplasare în interes de serviciu</b>${nrMasina(o.masinaId)?` <span class="small muted">${esc(nrMasina(o.masinaId))}</span>`:''}${o.obs?`<div class="small muted">${esc(o.obs)}</div>`:''}</td><td class="num">—</td><td class="num"><b>${fmtNr(nr(o.km))}</b><div class="small muted" style="white-space:nowrap;">${esc(String(o.kmPlecare))} → ${esc(String(o.kmSosire))}</div><div class="small muted">~${fmtNr(consumDepl(o.km))} l</div></td><td style="white-space:nowrap; text-align:right;"><button class="icon-btn" data-act="depl-edit" data-id="${o.id}" title="Modifică deplasarea">${ICONS.edit}</button> <button class="icon-btn" data-act="depl-del" data-id="${o.id}" title="Șterge deplasarea">${ICONS.trash||'🗑'}</button></td></tr>`:`<tr>
           <td style="white-space:nowrap;">${fmtData(o.data)}</td>
           <td style="white-space:nowrap;">${oraRaport(o)}${o.ora&&oraRaport(o)!==o.ora?`<div class="small muted" title="Ora reală de început">real ${esc(o.ora)}</div>`:''}</td>
           <td>${esc(numeElev(o.elevId))}${o.ramaneLa?` <span class="pill pill-yellow" title="Elevul nu și-a însușit tema">↺ rămâne la tema ${o.ramaneLa}</span>`:""}${o.obs?`<div class="small muted">${esc(o.obs)}</div>`:''}</td>
@@ -845,6 +849,7 @@ function oraDeplDin(lista, d){ // poziția în zi a deplasării: imediat înaint
     const e=(+h[1])*60+(+h[2])+Math.round(nr(o.nr)*60); if(e>best) best=e; });
   const t=best<0?0:Math.max(0,best-1); return pad2(Math.floor(t/60)%24)+':'+pad2(t%60);
 }
+function consumDepl(km){ return Math.round(nr(km)*nr((state.settings&&state.settings.consumDeplasare)||6))/100; } /* 6 l / 100 km */
 function deplasariMasina(masinaId){ return (state.deplasari||[]).filter(d=>d.masinaId===masinaId); }
 function ultimaSosire(masinaId, exceptId){
   const l=state.ore.filter(o=>o.tip==='C' && o.masinaId===masinaId && o.id!==exceptId && o.kmSosire!==undefined && o.kmSosire!=='');
@@ -2448,10 +2453,12 @@ function construiesteJurnalComun(m, luna){
   const alim=toate.filter(e=>e.tip==='alim').sort((a,b)=>(a.data||'').localeCompare(b.data||''));
   const depl=toate.filter(e=>e.tip==='depl').map(d=>({...d,_depl:true,_k:oraDeplDin(ore,d)}));
   const kmDepl=depl.reduce((q,d)=>q+nr(d.km),0);
+  depl.forEach(d=>{ d._c=nr(d.consum)||consumDepl(d.km); });
   const sec=[...ore.map(e=>({e,k:(e.data||'')+' '+hh(e.oraProg||e.ora)})), ...depl.map(d=>({e:d,k:(d.data||'')+' '+d._k+'~'}))].sort((a,b)=>a.k.localeCompare(b.k)).map(x=>x.e);
   // pe instructori (toți, indiferent de filtru)
   const per={}; ore.forEach(e=>{ const x=per[nume(e)]||(per[nume(e)]={ore:0,km:0,c:0,l:0}); x.ore+=nr(e.nr); if(!e.deschisa){ x.km+=nr(e.km); x.c+=nr(e.consum); } });
   alim.forEach(e=>{ const x=per[nume(e)]||(per[nume(e)]={ore:0,km:0,c:0,l:0}); x.l+=nr(e.litri); });
+  depl.forEach(d=>{ const x=per[nume(d)]||(per[nume(d)]={ore:0,km:0,c:0,l:0}); x.c+=d._c; });
   const T=Object.values(per).reduce((q,x)=>({ore:q.ore+x.ore,km:q.km+x.km,c:q.c+x.c,l:q.l+x.l}),{ore:0,km:0,c:0,l:0});
   // km între ore: se calculează pe toate orele, apoi se afișează doar cele ale instructorului ales
   let prev=null, kmI=null, kmF=null; const rd=[];
@@ -2472,13 +2479,13 @@ function construiesteJurnalComun(m, luna){
     <table><thead><tr><th>Instructor</th><th>Ore</th><th>Km parcurși</th><th>Consum normat (l)</th><th>Alimentat (l)</th></tr></thead><tbody>
     ${Object.entries(per).map(([n,x])=>`<tr><td><b>${ini(n)}</b></td><td>${fmtNr(x.ore)}</td><td>${fmtNr(x.km)}</td><td>${fmtNr(Math.round(x.c*100)/100)}</td><td>${x.l?fmtNr(x.l):'—'}</td></tr>`).join('')}
     <tr><td><b>Total</b></td><td><b>${fmtNr(T.ore)}</b></td><td><b>${fmtNr(T.km)}</b></td><td><b>${fmtNr(Math.round(T.c*100)/100)}</b></td><td><b>${fmtNr(T.l)}</b></td></tr></tbody></table>
-    <table style="margin-top:8px;"><tbody><tr><td class="nume">Km bord la începutul lunii: <b>${kmI===null?'—':kmI}</b></td><td class="nume">Km bord la sfârșitul lunii: <b>${kmF===null?'—':kmF}</b></td><td class="nume">Pe bord: <b>${kmI!==null&&kmF!==null?fmtNr(kmF-kmI):'—'} km</b></td><td class="nume">Rezervor: <b>${fmtNr(Math.round(st0*10)/10)} → ${fmtNr(Math.round(st1*10)/10)} l</b></td>${kmDepl?`<td class="nume" style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;">Deplasări de serviciu: <b>${fmtNr(kmDepl)} km</b></td>`:''}</tr></tbody></table>
+    <table style="margin-top:8px;"><tbody><tr><td class="nume">Km bord la începutul lunii: <b>${kmI===null?'—':kmI}</b></td><td class="nume">Km bord la sfârșitul lunii: <b>${kmF===null?'—':kmF}</b></td><td class="nume">Pe bord: <b>${kmI!==null&&kmF!==null?fmtNr(kmF-kmI):'—'} km</b></td><td class="nume">Rezervor: <b>${fmtNr(Math.round(st0*10)/10)} → ${fmtNr(Math.round(st1*10)/10)} l</b></td>${kmDepl?`<td class="nume" style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;">Deplasări de serviciu: <b>${fmtNr(kmDepl)} km</b> (6 l/100 km)</td>`:''}</tr></tbody></table>
     <div style="font-weight:700; font-size:15px; margin:16px 0 0;">Alimentări</div>
     <table style="margin-top:6px;"><thead><tr><th style="width:6%;">Nr.</th><th>Data</th><th>Instructor</th><th>Sursa</th><th>Nr. bonuri</th><th>Litri</th></tr></thead>
     <tbody>${alF.length?alF.map(e=>`<tr><td>${e._n}.</td><td>${fmtData(e.data)}</td><td><b>${ini(nume(e))}</b></td><td>${e.sursa==='magazie'?'Magazie':'BCF'}</td><td>${e.bcf||'—'}</td><td>${fmtNr(nr(e.litri))}</td></tr>`).join('')+`<tr><td colspan="5" style="text-align:right;"><b>Total</b></td><td><b>${fmtNr(alF.reduce((q,e)=>q+nr(e.litri),0))}</b></td></tr>`:'<tr><td colspan="6">Nicio alimentare în această lună.</td></tr>'}</tbody></table>
     <div style="font-weight:700; font-size:15px; margin:16px 0 0;">Orele, în ordinea efectuării — cea mai recentă sus</div>
     <table style="margin-top:6px;"><thead><tr><th style="width:5%;">Nr.</th><th>Data</th><th>Ora programată</th><th>Instr.</th><th>Fel</th><th>Nr. ore</th><th>Km plecare</th><th>Km sosire</th><th>Km parcurși</th><th>Consum (l)</th><th>Km între ore</th></tr></thead>
-    <tbody>${rd.length?rd.map(r=>r.e._depl?`<tr style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;"><td>—</td><td>${fmtData(r.e.data)}</td><td style="white-space:nowrap;"><b>deplasare</b>${r.e.obs?`<div style="font-size:10px; white-space:normal;">${esc(r.e.obs)}</div>`:''}</td><td><b>${ini(nume(r.e))}</b></td><td>DEPL</td><td>—</td><td>${r.kp===null?'—':r.kp}</td><td>${r.ks===null?'—':r.ks}</td><td><b>${fmtNr(nr(r.e.km))}</b></td><td>—</td><td>${r.dif}</td></tr>`:`<tr><td>${r.n}.</td><td>${fmtData(r.e.data)}</td><td style="white-space:nowrap;">${(()=>{ const h=r.e.oraProg||r.e.ora||''; return h?esc(h)+'–'+adunaOre(h,nr(r.e.nr)):''; })()}</td><td><b>${ini(nume(r.e))}</b></td><td>${esc(r.e.regim||'')}</td><td>${fmtNr(nr(r.e.nr))}${r.e.deschisa?' ⏱':''}</td><td>${r.kp===null?'—':r.kp}</td><td>${r.ks===null?'—':r.ks}</td><td>${r.e.deschisa?'—':fmtNr(nr(r.e.km))}</td><td>${fmtNr(nr(r.e.consum))}</td><td>${r.dif}</td></tr>`).join(''):'<tr><td colspan="11">Nicio oră în această lună.</td></tr>'}</tbody></table>
+    <tbody>${rd.length?rd.map(r=>r.e._depl?`<tr style="background:#DCEBFF; -webkit-print-color-adjust:exact; print-color-adjust:exact;"><td>—</td><td>${fmtData(r.e.data)}</td><td style="white-space:nowrap;"><b>deplasare</b>${r.e.obs?`<div style="font-size:10px; white-space:normal;">${esc(r.e.obs)}</div>`:''}</td><td><b>${ini(nume(r.e))}</b></td><td>DEPL</td><td>—</td><td>${r.kp===null?'—':r.kp}</td><td>${r.ks===null?'—':r.ks}</td><td><b>${fmtNr(nr(r.e.km))}</b></td><td>${fmtNr(r.e._c)}</td><td>${r.dif}</td></tr>`:`<tr><td>${r.n}.</td><td>${fmtData(r.e.data)}</td><td style="white-space:nowrap;">${(()=>{ const h=r.e.oraProg||r.e.ora||''; return h?esc(h)+'–'+adunaOre(h,nr(r.e.nr)):''; })()}</td><td><b>${ini(nume(r.e))}</b></td><td>${esc(r.e.regim||'')}</td><td>${fmtNr(nr(r.e.nr))}${r.e.deschisa?' ⏱':''}</td><td>${r.kp===null?'—':r.kp}</td><td>${r.ks===null?'—':r.ks}</td><td>${r.e.deschisa?'—':fmtNr(nr(r.e.km))}</td><td>${fmtNr(nr(r.e.consum))}</td><td>${r.dif}</td></tr>`).join(''):'<tr><td colspan="11">Nicio oră în această lună.</td></tr>'}</tbody></table>
     ${kmDepl?`<div style="font-size:12px; margin-top:4px;"><span style="background:#DCEBFF; padding:0 4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">Rândurile albastre</span> = <b>deplasări în interes de serviciu</b> (nu sunt ore cu elevii); kilometrii lor sunt scăzuți din „Km între ore”.</div>`:''}
     <div style="font-size:12px; margin-top:4px;"><b>Km între ore</b> = câți km a mers mașina <b>fără să fie trecuți la nicio oră</b>, între sfârșitul orei de dinainte (al oricărui instructor) și începutul acesteia. <b>0</b> = totul se leagă; <b style="color:#8A5A16;">+ km</b> = drum în afara orelor (la alimentare, service, deplasare); <b style="color:#c00;">minus</b> = greșeală la km scriși.</div>
     <div class="meta" style="margin-top:30px;">${(filtru==='all'?Object.keys(per).length?Object.keys(per):[s.instructor||'']:[filtru]).map(n=>`<span>Instructor auto,<br>${esc(n)}<br><br>..............................</span>`).join('')}</div>
@@ -3418,7 +3425,7 @@ function evenimenteleMele(m){
   state.ore.filter(o=>o.tip==='C' && o.masinaId===m.id).forEach(o=>{ r[eu+'_o_'+o.id]={tip:'ora', uid:eu, instructor:instr, data:o.data, ora:o.ora||'', oraProg:oraProgramata(o)||'', nr:nr(o.nr), regim:regimOra(o), kmPlecare:o.kmPlecare??'', kmSosire:o.kmSosire??'', km:nr(o.km), consum:Math.round(consumOra(o)*100)/100, deschisa:!!o.deschisa}; });
   const ieri=plusZile(todayISO(),-1), mi0=state.masini[0];
   state.programari.filter(p=>!p.efectuata && p.data>=ieri && (p.masinaId||(mi0&&mi0.id))===m.id).forEach(p=>{ r[eu+'_p_'+p.id]={tip:'prog', uid:eu, instructor:instr, data:p.data, ora:p.oraStart||'', oraFinal:p.oraFinal||'', nr:durataProg(p)}; });
-  deplasariMasina(m.id).forEach(d=>{ r[eu+'_d_'+d.id]={tip:'depl', uid:eu, instructor:instr, data:d.data, kmPlecare:d.kmPlecare, kmSosire:d.kmSosire, km:nr(d.km), obs:d.obs||''}; });
+  deplasariMasina(m.id).forEach(d=>{ r[eu+'_d_'+d.id]={tip:'depl', uid:eu, instructor:instr, data:d.data, kmPlecare:d.kmPlecare, kmSosire:d.kmSosire, km:nr(d.km), consum:consumDepl(d.km), obs:d.obs||''}; });
   m.alimentari.forEach(a=>{ r[eu+'_a_'+a.id]={tip:'alim', uid:eu, instructor:instr, data:a.data||'', litri:nr(a.litri), sursa:sursaAlim(a), bcf:a.bcf||'', obs:a.obs||''}; });
   return r;
 }
@@ -3492,7 +3499,7 @@ function cardMasinaComuna(m){
   const rd=e=>{ const eu2=e.uid===eu; return `<tr${eu2?'':' style="background:#FFF8E6;"'}><td style="white-space:nowrap;">${fmtData(e.data)}</td><td style="white-space:nowrap;">${e.tip==='ora'?esc(e.ora||'')+(e.ora?'–'+adunaOre(e.ora,nr(e.nr)):''):''}</td><td>${eu2?'<b>eu</b>':esc(e.instructor||'coleg')}</td>
     <td>${e.tip==='ora'?`Conducere ${esc(e.regim||'')} · ${fmtNr(nr(e.nr))} h${e.deschisa?' <span class="pill pill-yellow">în desfășurare</span>':''}`:e.tip==='depl'?`🚗 Deplasare serviciu${e.obs?' · '+esc(e.obs):''}`:`⛽ ${e.sursa==='magazie'?'Magazie':'BCF'+(e.bcf?' ('+esc(e.bcf)+' bonuri)':'')}`}</td>
     <td class="num" style="white-space:nowrap;">${e.tip==='depl'?`${esc(String(e.kmPlecare))} → ${esc(String(e.kmSosire))}`:e.tip==='ora'?(e.kmPlecare!==''&&e.kmPlecare!==undefined?`${esc(String(e.kmPlecare))} → ${e.kmSosire?esc(String(e.kmSosire)):'…'}`:(e.km?fmtNr(e.km)+' km':'—')):''}</td>
-    <td class="num">${e.tip==='depl'?'—':e.tip==='ora'?'−'+fmtNr(nr(e.consum))+' l':'<b style="color:var(--ok);">+'+fmtNr(nr(e.litri))+' l</b>'}</td></tr>`; };
+    <td class="num">${e.tip==='depl'?'−'+fmtNr(nr(e.consum)||consumDepl(e.km))+' l':e.tip==='ora'?'−'+fmtNr(nr(e.consum))+' l':'<b style="color:var(--ok);">+'+fmtNr(nr(e.litri))+' l</b>'}</td></tr>`; };
   const u=ultimaSosire(m.id);
   return titlu+`<div class="row" style="align-items:center; gap:10px; margin-bottom:8px;"><span>Cod: <b style="font-size:17px; letter-spacing:.05em;">${esc(c)}</b></span>
       <button class="btn btn-wa mic" data-act="comun-trimite" data-m="${m.id}">${ICON_WA} Trimite codul colegului</button>
