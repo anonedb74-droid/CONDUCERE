@@ -362,9 +362,46 @@ function migreaza(){
 }
 let ultimaSalvare = null, saveTimer = null;
 let ultimJsonSalvat = null;
+/* Ștergeri ținute minte („sterse”: id -> când), ca la îmbinarea a două dispozitive un rând șters să nu revină */
+let idsAnterioare = null;
+function colecteazaIds(o, set){
+  if(Array.isArray(o)) o.forEach(x=>{ if(x && typeof x==='object'){ if(x.id!=null && x.id!=='') set.add(String(x.id)); colecteazaIds(x,set); } });
+  else if(o && typeof o==='object') for(const k in o){ if(k==='sterse') continue; const v=o[k]; if(v && typeof v==='object') colecteazaIds(v,set); }
+  return set;
+}
+function noteazaStergeri(){
+  let sup=false; try{ sup=!!sync.suprim; }catch(e){}
+  const ids=colecteazaIds(state, new Set());
+  if(idsAnterioare && !sup){
+    const acum=Date.now(); let st=state.sterse;
+    idsAnterioare.forEach(id=>{ if(!ids.has(id)){ if(!st){ st=state.sterse={}; } st[id]=acum; } });
+    if(st){ const lim=acum-200*86400000; Object.keys(st).forEach(id=>{ if(st[id]<lim || ids.has(id)) delete st[id]; }); }
+  }
+  idsAnterioare=ids;
+}
+/* Îmbinare: păstrează tot ce e nou de pe ambele dispozitive (după id); la același rând modificat pe ambele, câștigă dispozitivul modificat mai recent */
+function eListaCuId(a){ return a.every(x=>x && typeof x==='object' && !Array.isArray(x) && x.id!=null && x.id!==''); }
+function imbina(a, b, preferA, sterse){
+  if(Array.isArray(a) && Array.isArray(b)){
+    if((a.length||b.length) && eListaCuId(a) && eListaCuId(b)){
+      const [p,q]=preferA?[a,b]:[b,a], mq=new Map(q.map(x=>[String(x.id),x])), vazut=new Set(), rez=[];
+      p.forEach(x=>{ const id=String(x.id); vazut.add(id); if(sterse[id]) return; rez.push(mq.has(id)? (preferA?imbina(x,mq.get(id),true,sterse):imbina(mq.get(id),x,false,sterse)) : x); });
+      q.forEach(x=>{ const id=String(x.id); if(vazut.has(id) || sterse[id]) return; rez.push(x); });
+      return rez;
+    }
+    return preferA?a:b;
+  }
+  if(a && b && typeof a==='object' && typeof b==='object' && !Array.isArray(a) && !Array.isArray(b)){
+    const r={}; new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>{
+      if(!(k in b)) r[k]=a[k]; else if(!(k in a)) r[k]=b[k]; else r[k]=imbina(a[k],b[k],preferA,sterse); });
+    return r;
+  }
+  if(a===undefined) return b; if(b===undefined) return a;
+  return preferA?a:b;
+}
 function saveNow(){
   clearTimeout(saveTimer);
-  try{ const j=JSON.stringify(state); localStorage.setItem(STORAGE_KEY, j); ultimaSalvare=new Date(); actualizeazaIndicator();
+  try{ noteazaStergeri(); const j=JSON.stringify(state); localStorage.setItem(STORAGE_KEY, j); ultimaSalvare=new Date(); actualizeazaIndicator();
     if(ultimJsonSalvat!==null && j!==ultimJsonSalvat && typeof marcheazaModificat==='function') marcheazaModificat();
     ultimJsonSalvat=j; return true; }
   catch(e){ return false; }
@@ -2874,9 +2911,21 @@ function importJson(file){
     try{
       const p=JSON.parse(rd.result);
       if(!p || !Array.isArray(p.elevi) || !Array.isArray(p.ore)) throw 0;
-      confirma(`Fișierul are ${p.elevi.length} elevi și ${p.ore.length} ore. Tot ce e acum pe acest dispozitiv va fi înlocuit.`, ()=>{
-        state=Object.assign(stareImplicita(), p); migreaza(); saveNow(); closeModal(); render(); toast('Backup importat ✓');
-      }, 'Da, importă');
+      const lipsa=p.ore.filter(o=>o && !state.ore.some(x=>x.id===o.id)).length;
+      const md=openModal(`<h3>Importă backup</h3>
+        <p>Fișierul are <b>${p.elevi.length}</b> elevi și <b>${p.ore.length}</b> ore. Dintre ore, <b>${lipsa}</b> nu sunt acum în aplicație.</p>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+          <button class="btn btn-primary" id="ij-imb">Adaugă doar ce lipsește (recomandat)</button>
+          <button class="btn btn-secondary" id="ij-inl">Înlocuiește tot cu fișierul</button>
+          <button class="btn btn-ghost" id="ij-x">Renunță</button>
+        </div>`);
+      md.querySelector('#ij-x').onclick=closeModal;
+      md.querySelector('#ij-imb').onclick=()=>{ const n0=state.ore.length; const st=Object.assign({}, p.sterse||{}, state.sterse||{});
+        const rez=imbina(state, p, true, st); rez.sterse=st; state=Object.assign(stareImplicita(), rez); migreaza(); saveNow(); closeModal(); render();
+        toast(`Backup îmbinat ✓ (+${state.ore.length-n0} ore)`, 3500); };
+      md.querySelector('#ij-inl').onclick=()=>confirma('Tot ce e acum în aplicație'+(sync.uid?' și în cont':'')+' va fi <b>înlocuit</b> cu fișierul. Continui?', ()=>{
+        try{ sync.fortatUrmator=true; }catch(e){} state=Object.assign(stareImplicita(), p); migreaza(); saveNow(); closeModal(); render(); toast('Backup importat ✓');
+      }, 'Da, înlocuiește');
     }catch(e){ toast('Fișierul nu e un backup valid.'); }
   };
   rd.readAsText(file);
@@ -3331,7 +3380,7 @@ async function laConectare(u){
       if(areDate()){ alegeLaPrimaConectare(m); return; }
       await descarca(m); toast('Datele din contul tău au fost aduse pe acest dispozitiv ✓', 3500);
     } else {
-      if(syncLocal.dirty && m.versiune!==syncLocal.baza){ if((m.actualizat||0) > (syncLocal.modificat||0)) await descarca(m); else await urca(); }
+      if(syncLocal.dirty && m.versiune!==syncLocal.baza){ await urca(); }
       else if(syncLocal.dirty) await urca();
       else if(m.versiune!==syncLocal.baza) await descarca(m);
       else seteazaStareSync('sincronizat');
@@ -3351,7 +3400,7 @@ function alegeLaPrimaConectare(m){
   let ales=false;
   b.addEventListener('click', e=>{ if(e.target===b && !ales){ sync.auth.signOut(); } });
   b.querySelector('#pc-cont').onclick=async()=>{ ales=true; closeModal(); try{ await descarca(m); }catch(e){ seteazaStareSync('eroare'); } asculta(); render(); toast('Datele din cont au fost aduse ✓', 3000); };
-  b.querySelector('#pc-local').onclick=()=>{ ales=true; confirma('Datele din cont vor fi <b>înlocuite</b> cu cele de pe acest dispozitiv. Continui?', async()=>{ syncLocal.uid=sync.uid; salveazaSyncLocal(); await urca(); asculta(); render(); toast('Datele de pe acest dispozitiv au fost urcate ✓', 3000); }, 'Da, înlocuiește'); };
+  b.querySelector('#pc-local').onclick=()=>{ ales=true; confirma('Datele din cont vor fi <b>înlocuite</b> cu cele de pe acest dispozitiv. Continui?', async()=>{ syncLocal.uid=sync.uid; salveazaSyncLocal(); await urca(true); asculta(); render(); toast('Datele de pe acest dispozitiv au fost urcate ✓', 3000); }, 'Da, înlocuiește'); };
 }
 function asculta(){
   if(sync.unsub) sync.unsub();
@@ -3359,14 +3408,39 @@ function asculta(){
     if(!snap.exists) return;
     const m=snap.data();
     if(m.versiune===syncLocal.baza){ if(!syncLocal.dirty && !sync.inLucru) seteazaStareSync('sincronizat'); return; }
-    if(m.dispozitiv===syncLocal.deviceId || syncLocal.dirty || sync.inLucru) return;
+    if(m.dispozitiv===syncLocal.deviceId || sync.inLucru) return;
+    if(syncLocal.dirty){ urca(); return; }
     descarca(m).then(()=>{ render(); toast('Actualizat cu ce ai trecut pe celălalt dispozitiv ✓', 2500); }).catch(e=>{ console.error(e); seteazaStareSync('eroare'); });
   }, e=>{ console.warn(e); seteazaStareSync('offline'); });
 }
-async function urca(){
+async function citesteCont(m){
+  const col=refMeta().parent;
+  const docs=await Promise.all(Array.from({length:m.parti||1},(_,i)=>col.doc('p'+i).get()));
+  return JSON.parse(docs.map(d=>d.exists?d.data().s:'').join('')||'{}');
+}
+async function imbinaCuCont(m){
+  const r=await citesteCont(m);
+  const sterse=Object.assign({}, r.sterse||{}, state.sterse||{});
+  const preferLocal=(syncLocal.modificat||0) >= (m.actualizat||0);
+  const inainte=(state.ore||[]).length;
+  const rez=imbina(state, r, preferLocal, sterse); rez.sterse=sterse;
+  sync.suprim=true; state=Object.assign(stareImplicita(), rez); migreaza(); saveNow(); sync.suprim=false;
+  syncLocal.baza=m.versiune; salveazaSyncLocal();
+  const plus=(state.ore||[]).length-inainte;
+  try{ render(); }catch(e){}
+  toast('Am îmbinat datele cu celălalt dispozitiv ✓'+(plus>0?` (+${plus} ${plus===1?'oră':'ore'})`:''), 3500);
+}
+async function urca(fortat){
   if(!sync.uid || !sync.db) return;
   if(sync.inLucru){ sync.iarDupa=true; return; }
   sync.inLucru=true; sync.iarDupa=false; seteazaStareSync(navigator.onLine===false?'offline':'trimite');
+  // înainte de a trimite: dacă celălalt dispozitiv a trimis între timp ceva, îmbinăm (nu mai suprascriem)
+  if(sync.fortatUrmator){ fortat=true; sync.fortatUrmator=false; }
+  if(!fortat){
+    try{ const ms=await refMeta().get();
+      if(ms.exists){ const m=ms.data(); if(m.versiune!==syncLocal.baza && syncLocal.uid===sync.uid) await imbinaCuCont(m); } }
+    catch(e){ console.warn(e); sync.inLucru=false; seteazaStareSync(e&&e.code==='permission-denied'?'eroare':'offline'); return; }
+  }
   const json=JSON.stringify(state), parti=[];
   for(let i=0;i<json.length;i+=PARTE) parti.push(json.slice(i,i+PARTE));
   if(!parti.length) parti.push('{}');
@@ -3385,9 +3459,7 @@ async function urca(){
   if(sync.iarDupa){ sync.iarDupa=false; urca(); }
 }
 async function descarca(m){
-  const col=refMeta().parent;
-  const docs=await Promise.all(Array.from({length:m.parti||1},(_,i)=>col.doc('p'+i).get()));
-  const p=JSON.parse(docs.map(d=>d.exists?d.data().s:'').join('')||'{}');
+  const p=await citesteCont(m);
   sync.suprim=true;
   state=Object.assign(stareImplicita(), p); migreaza(); saveNow();
   sync.suprim=false;
